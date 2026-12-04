@@ -2,40 +2,55 @@
 // proses_simpan.php
 
 require_once 'config/database.php';
+require_once 'config/wilker.php';
 date_default_timezone_set('Asia/Makassar');
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
-    // Tangkap data tambahan wilker
-    $wilker         = $conn->real_escape_string($_POST['wilker']);
-    
-    $nama_lengkap   = $conn->real_escape_string($_POST['nama_lengkap']);
-    $instansi       = $conn->real_escape_string($_POST['instansi']);
-    $alamat         = $conn->real_escape_string($_POST['alamat']);
-    $no_telepon     = $conn->real_escape_string($_POST['no_telepon']);
-    $kategori       = $conn->real_escape_string($_POST['kategori']); 
-    $keperluan      = $conn->real_escape_string($_POST['keperluan']);
-    $bertemu_dengan = $conn->real_escape_string($_POST['bertemu_dengan']);
-    
-    $foto_base64 = $_POST['foto_base64'];
-    $image_parts = explode(";base64,", $foto_base64);
-    
-    if (count($image_parts) >= 2) {
-        $image_base64   = base64_decode($image_parts[1]);
-        $nama_file_foto = 'tamu_' . time() . '.jpeg';
-        $lokasi_simpan  = 'assets/uploads/' . $nama_file_foto;
-        file_put_contents($lokasi_simpan, $image_base64);
-    } else {
-        $nama_file_foto = '';
+    $wilker = bkk_wilker($_POST['wilker'] ?? '');
+    if ($wilker === '') {
+        http_response_code(400);
+        exit("<script>alert('Pilih wilayah kerja yang valid.'); history.back();</script>");
+    }
+    $fields = ['nama_lengkap', 'instansi', 'alamat', 'no_telepon', 'kategori', 'keperluan', 'bertemu_dengan'];
+    foreach ($fields as $field) {
+        $value = $_POST[$field] ?? '';
+        if (!is_string($value) || trim($value) === '') {
+            http_response_code(400);
+            exit("<script>alert('Lengkapi semua data kunjungan.'); history.back();</script>");
+        }
+        $$field = trim($value); // Prepared statement menangani escaping.
+    }
+
+    $foto_base64 = $_POST['foto_base64'] ?? '';
+    $image_base64 = is_string($foto_base64) && strpos($foto_base64, 'data:image/jpeg;base64,') === 0
+        ? base64_decode(substr($foto_base64, strlen('data:image/jpeg;base64,')), true) : false;
+    if (!$image_base64 || strlen($image_base64) > 8 * 1024 * 1024 ||
+        (@getimagesizefromstring($image_base64)['mime'] ?? '') !== 'image/jpeg') {
+        http_response_code(400);
+        exit("<script>alert('Foto belum valid. Silakan ambil foto ulang.'); history.back();</script>");
+    }
+    $nama_file_foto = 'tamu_' . time() . '_' . bin2hex(random_bytes(6)) . '.jpeg';
+    $lokasi_simpan = __DIR__ . '/assets/uploads/' . $nama_file_foto;
+    if (file_put_contents($lokasi_simpan, $image_base64) === false) {
+        http_response_code(500);
+        exit("<script>alert('Foto gagal disimpan. Hubungi petugas.'); history.back();</script>");
     }
 
     $waktu_database = date('Y-m-d H:i:s'); 
 
-    // UPDATE: Insert 10 Kolom (Menambahkan wilker)
+    // Simpan data dan hapus foto jika operasi database gagal.
+    $stmt = null;
+    try {
     $stmt = $conn->prepare("INSERT INTO kunjungan (waktu_masuk, wilker, nama_lengkap, instansi, alamat, no_telepon, kategori, keperluan, bertemu_dengan, foto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     $stmt->bind_param("ssssssssss", $waktu_database, $wilker, $nama_lengkap, $instansi, $alamat, $no_telepon, $kategori, $keperluan, $bertemu_dengan, $nama_file_foto);
 
-    if ($stmt->execute()) {
+        $saved = $stmt->execute();
+    } catch (Throwable $e) {
+        error_log($e->getMessage());
+        $saved = false;
+    }
+    if ($saved) {
         
         $hari_inggris = date('l');
         $hari_indo = array('Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu');
@@ -64,6 +79,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     "*Tim Pelayanan Informasi Publik*\n" .
                     "*BKK Kelas I Banjarmasin - {$wilker}*";
 
+        if (function_exists("curl_init") && $token_fonnte !== "MASUKKAN_TOKEN_FONNTE_ASLI_ANDA_DISINI") {
         $curl = curl_init();
         curl_setopt_array($curl, array(
           CURLOPT_URL => 'https://api.fonnte.com/send',
@@ -85,6 +101,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         ));
         $response = curl_exec($curl);
         curl_close($curl);
+        }
 
         // Setelah sukses, kembalikan tamu ke Landing Page
         echo "<script>
@@ -92,13 +109,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             window.location.href = 'index.php';
         </script>";
     } else {
+        @unlink($lokasi_simpan);
         echo "<script>
-            alert('Error: " . $stmt->error . "');
+            alert('Data gagal disimpan. Silakan coba kembali.');
             window.history.back();
         </script>";
     }
 
-    $stmt->close();
+    if ($stmt) $stmt->close();
     $conn->close();
 } else {
     header("Location: index.php");

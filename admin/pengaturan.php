@@ -1,42 +1,44 @@
 <?php
 // admin/pengaturan.php
 
-// Proteksi Error & Session
-error_reporting(0);
-@ini_set('display_errors', 0);
-include 'includes/header.php';
+session_start();
+if (!isset($_SESSION['admin_username'])) { header("Location: login.php"); exit; }
 require_once '../config/database.php';
-
 $pesan = '';
-$username_sesi = $_SESSION['username'] ?? ''; // Mengambil sesi username aktif
+$username_sesi = $_SESSION['admin_username'];
+$_SESSION['csrf_akun'] = $_SESSION['csrf_akun'] ?? bin2hex(random_bytes(32));
 
-// 1. PROSES UBAH PROFIL & PASSWORD
 if (isset($_POST['simpan_pengaturan'])) {
-    $nama_baru = $conn->real_escape_string($_POST['nama_admin']);
-    $pass_baru = $_POST['password_baru'];
-    
-    // Siapkan query update nama
-    $query_update = "UPDATE admin SET nama_admin = '$nama_baru'";
-    
-    // Jika input password baru diisi, maka update juga passwordnya
-    if (!empty($pass_baru)) {
-        $pass_hash = md5($pass_baru); // MD5 sesuai dengan format database Anda
-        $query_update .= ", password = '$pass_hash'";
+    if (!hash_equals($_SESSION['csrf_akun'], (string)($_POST['csrf'] ?? ''))) {
+        http_response_code(403);
+        exit('Permintaan tidak valid.');
     }
-    
-    $query_update .= " WHERE username = '$username_sesi'";
-    
-    if ($conn->query($query_update)) {
-        // Perbarui Session agar nama di pojok kanan atas langsung berubah
-        $_SESSION['nama_admin'] = $nama_baru;
-        $pesan = "<div style='color: #166534; background: #DCFCE7; padding: 10px; border-radius: 5px; margin-bottom: 15px;'>Pengaturan profil dan keamanan berhasil diperbarui!</div>";
+    $nama_baru = trim($_POST['nama_admin'] ?? '');
+    $pass_baru = $_POST['password_baru'] ?? '';
+    if ($nama_baru === '') {
+        $pesan = '<div style="color:#991B1B">Nama wajib diisi.</div>';
     } else {
-        $pesan = "<div style='color: #991B1B; background: #FEE2E2; padding: 10px; border-radius: 5px; margin-bottom: 15px;'>Gagal memperbarui pengaturan sistem.</div>";
+        if ($pass_baru !== '') {
+            $pass_hash = password_hash($pass_baru, PASSWORD_DEFAULT);
+            $stmt = $conn->prepare("UPDATE admin_users SET nama_admin = ?, password = ? WHERE username = ?");
+            $stmt->bind_param("sss", $nama_baru, $pass_hash, $username_sesi);
+        } else {
+            $stmt = $conn->prepare("UPDATE admin_users SET nama_admin = ? WHERE username = ?");
+            $stmt->bind_param("ss", $nama_baru, $username_sesi);
+        }
+        if ($stmt->execute()) {
+            $_SESSION['nama_admin'] = $nama_baru;
+            $pesan = '<div style="color:#166534;background:#DCFCE7;padding:10px;border-radius:5px;margin-bottom:15px;">Pengaturan akun berhasil diperbarui!</div>';
+        }
+        $stmt->close();
     }
 }
-
-// 2. AMBIL DATA ADMIN UNTUK DITAMPILKAN DI FORM
-$data_admin = $conn->query("SELECT nama_admin, username FROM admin WHERE username = '$username_sesi'")->fetch_assoc();
+$stmt = $conn->prepare("SELECT username, COALESCE(NULLIF(nama_admin, ''), username) AS nama_admin, role, wilker FROM admin_users WHERE username = ?");
+$stmt->bind_param("s", $username_sesi);
+$stmt->execute();
+$data_admin = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+include 'includes/header.php';
 ?>
 
 <div class="content-wrapper">
@@ -53,6 +55,7 @@ $data_admin = $conn->query("SELECT nama_admin, username FROM admin WHERE usernam
             <h3 style="color: #3B82F6; font-size: 15px; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">Perbarui Profil & Keamanan</h3>
             
             <form action="" method="POST">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['csrf_akun']); ?>">
                 
                 <div style="margin-bottom: 15px;">
                     <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px;">Username (Tidak dapat diubah)</label>

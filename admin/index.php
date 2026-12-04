@@ -13,10 +13,12 @@ require_once '../config/database.php';
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
 $admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 $where_akses   = $is_superadmin ? "1=1" : "wilker = '$admin_wilker'";
+$filter_wilker = $is_superadmin ? bkk_wilker($_GET['wilker'] ?? '') : $_SESSION['admin_wilker'];
+if ($is_superadmin && $filter_wilker !== '') {
+    $where_akses = "wilker = '" . $conn->real_escape_string($filter_wilker) . "'";
+}
 
-// ==========================================================
-// HELPER
-// ==========================================================
+
 function e($v, $default = '') {
     $v = ($v === null || $v === '') ? $default : $v;
     return htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
@@ -33,7 +35,6 @@ function inisial($nama) {
     return $i;
 }
 
-// Satu fungsi untuk render baris tabel (dipakai halaman & AJAX)
 function render_rows($result) {
     if (!$result || $result->num_rows === 0) {
         return '<tr><td colspan="8"><div class="dash-empty"><span>📭</span><strong>Belum ada kunjungan</strong><small>Data tamu yang baru masuk akan muncul di sini secara otomatis.</small></div></td></tr>';
@@ -56,11 +57,7 @@ function render_rows($result) {
         $foto      = e($row['foto'] ?? '');
 
         $html .= '<tr>';
-
-        // Waktu
         $html .= '<td data-label="Waktu"><div class="cell-time"><strong>' . $jam . '</strong><small>' . $tanggal . '</small></div></td>';
-
-        // Tamu (avatar + nama + instansi)
         $html .= '<td data-label="Tamu"><div class="cell-guest">';
         if ($foto !== '') {
             $html .= '<a href="../assets/uploads/' . $foto . '" target="_blank" class="avatar avatar-img" title="Lihat foto"><img src="../assets/uploads/' . $foto . '" alt="Foto ' . $nama . '" loading="lazy"></a>';
@@ -68,37 +65,22 @@ function render_rows($result) {
             $html .= '<span class="avatar">' . $ini . '</span>';
         }
         $html .= '<div class="guest-text"><strong>' . $nama . '</strong><small>' . $instansi . '</small></div></div></td>';
-
-        // Kontak
         $html .= '<td data-label="Kontak"><div class="cell-stack"><span>' . $no_wa . '</span><small>' . $alamat . '</small></div></td>';
-
-        // Wilker
         $html .= '<td data-label="Wilker"><span class="chip chip-blue">' . $wilker . '</span></td>';
-
-        // Kategori
         $html .= '<td data-label="Kategori"><span class="chip chip-green">' . $kategori . '</span></td>';
-
-        // Keperluan
         $html .= '<td data-label="Keperluan"><span class="cell-text">' . $keperluan . '</span></td>';
-
-        // Bertemu
         $html .= '<td data-label="Bertemu"><span class="cell-text">' . $bertemu . '</span></td>';
-
-        // Foto
         $html .= '<td data-label="Foto" class="col-foto">';
         if ($foto !== '') {
             $html .= '<a href="../assets/uploads/' . $foto . '" target="_blank" class="thumb"><img src="../assets/uploads/' . $foto . '" alt="Foto ' . $nama . '" loading="lazy"></a>';
         } else {
             $html .= '<span class="no-photo">Tanpa foto</span>';
         }
-        $html .= '</td>';
-
-        $html .= '</tr>';
+        $html .= '</td></tr>';
     }
     return $html;
 }
 
-// Ambil statistik
 function ambil_stats($conn, $where_akses) {
     $queries = [
         'hari_ini'   => "DATE(waktu_masuk) = CURDATE()",
@@ -114,9 +96,79 @@ function ambil_stats($conn, $where_akses) {
     return $out;
 }
 
-// ==========================================================
-// ENDPOINT AJAX: UPDATE STATISTIK DAN TABEL TERBARU
-// ==========================================================
+// Hitung Ringkasan IKM & IPK untuk Dashboard
+function ambil_ringkasan_survei($conn, $where_akses) {
+    $q_cnt = $conn->query("SELECT COUNT(*) AS jml FROM kuesioner_responden WHERE $where_akses");
+    $jml_resp = $q_cnt ? (int)$q_cnt->fetch_assoc()['jml'] : 0;
+
+    if ($jml_resp === 0) {
+        return ['responden' => 0, 'ikm' => '0,00', 'mutu' => 'Belum Ada Data', 'ipk' => '0,00'];
+    }
+
+    // Hitung NRR per Unsur (U1..U9)
+    $sql_ikm = "SELECT j.unsur, AVG(sub.rata_resp) AS nrr_unsur
+                FROM (
+                    SELECT j.id_responden, j.unsur, AVG(j.skor) AS rata_resp
+                    FROM kuesioner_jawaban j
+                    JOIN kuesioner_responden r ON j.id_responden = r.id_responden
+                    WHERE j.kategori_survei = 'pelayanan' AND r.$where_akses
+                    GROUP BY j.id_responden, j.unsur
+                ) sub
+                JOIN kuesioner_jawaban j ON 1=1
+                GROUP BY sub.unsur";
+    // Query bersih per unsur:
+    $sql_ikm = "SELECT unsur, AVG(rata_resp) AS nrr_unsur
+                FROM (
+                    SELECT j.id_responden, j.unsur, AVG(j.skor) AS rata_resp
+                    FROM kuesioner_jawaban j
+                    JOIN kuesioner_responden r ON j.id_responden = r.id_responden
+                    WHERE j.kategori_survei = 'pelayanan' AND ($where_akses)
+                    GROUP BY j.id_responden, j.unsur
+                ) t
+                GROUP BY unsur";
+    $res_ikm = $conn->query($sql_ikm);
+    $nrr_list = [];
+    if ($res_ikm) {
+        while ($row = $res_ikm->fetch_assoc()) {
+            $nrr_list[] = (float)$row['nrr_unsur'];
+        }
+    }
+    $jml_unsur = count($nrr_list);
+    $total_tertimbang = 0;
+    if ($jml_unsur > 0) {
+        $bobot = 1 / $jml_unsur;
+        foreach ($nrr_list as $nrr) {
+            $total_tertimbang += ($nrr * $bobot);
+        }
+    }
+    $nilai_ikm = $total_tertimbang * 25;
+
+    if ($nilai_ikm >= 88.31) $mutu = 'A (Sangat Baik)';
+    elseif ($nilai_ikm >= 76.61) $mutu = 'B (Baik)';
+    elseif ($nilai_ikm >= 65.00) $mutu = 'C (Kurang Baik)';
+    else $mutu = 'D (Tidak Baik)';
+
+    // Hitung IPK (Persepsi Korupsi Skala 6 & Konversi 100)
+    $sql_ipk = "SELECT AVG(rata_resp) AS avg_ipk
+                FROM (
+                    SELECT j.id_responden, AVG(j.skor) AS rata_resp
+                    FROM kuesioner_jawaban j
+                    JOIN kuesioner_responden r ON j.id_responden = r.id_responden
+                    WHERE j.kategori_survei = 'korupsi' AND ($where_akses)
+                    GROUP BY j.id_responden
+                ) t";
+    $res_ipk = $conn->query($sql_ipk);
+    $avg_ipk_6 = ($res_ipk && $r_ipk = $res_ipk->fetch_assoc()) ? (float)$r_ipk['avg_ipk'] : 0;
+    $ipk_100 = ($avg_ipk_6 / 6) * 100;
+
+    return [
+        'responden' => $jml_resp,
+        'ikm'       => number_format($nilai_ikm, 2, ',', '.'),
+        'mutu'      => $mutu,
+        'ipk'       => number_format($ipk_100, 2, ',', '.')
+    ];
+}
+
 if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
     while (ob_get_level()) { ob_end_clean(); }
     header('Content-Type: application/json; charset=utf-8');
@@ -137,9 +189,9 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'stats') {
 }
 
 $stats   = ambil_stats($conn, $where_akses);
+$survei  = ambil_ringkasan_survei($conn, $where_akses);
 $q_tabel = $conn->query("SELECT * FROM kunjungan WHERE $where_akses ORDER BY waktu_masuk DESC LIMIT 7");
 
-// Sapaan sesuai jam
 $jam_now = (int)date('G');
 if ($jam_now < 11)      $sapaan = 'Selamat pagi';
 elseif ($jam_now < 15)  $sapaan = 'Selamat siang';
@@ -150,8 +202,8 @@ $hari_id  = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 $bulan_id = ['', 'Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 $tanggal_lengkap = $hari_id[(int)date('w')] . ', ' . date('j') . ' ' . $bulan_id[(int)date('n')] . ' ' . date('Y');
 
-$nama_admin = e($_SESSION['admin_username']);
-$wilker_label = $is_superadmin ? 'Semua Wilayah Kerja' : e($_SESSION['admin_wilker']);
+$nama_admin = e($_SESSION['nama_admin'] ?? $_SESSION['admin_username']);
+$wilker_label = $filter_wilker === '' ? 'Semua Wilayah Kerja' : e($filter_wilker);
 $role_label   = $is_superadmin ? 'Super Admin' : 'Admin Wilker';
 
 include 'includes/header.php';
@@ -173,7 +225,6 @@ include 'includes/header.php';
     }
     .dash * { box-sizing: border-box; }
 
-    /* ===== Hero / Selamat datang ===== */
     .dash-hero {
         position: relative;
         overflow: hidden;
@@ -226,7 +277,6 @@ include 'includes/header.php';
     }
     .hero-date { font-size: 13px; color: #DCFCE7; }
 
-    /* ===== Kartu statistik ===== */
     .dash-stats {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -252,24 +302,55 @@ include 'includes/header.php';
         border-radius: 15px;
         display: flex; align-items: center; justify-content: center;
         font-size: 26px;
+        background: #DCFCE7;
     }
     .stat-body { display: flex; flex-direction: column; min-width: 0; }
     .stat-label { font-size: 13px; font-weight: 600; color: var(--muted); }
     .stat-number { font-size: 32px; font-weight: 800; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
     .stat-sub { font-size: 12px; color: var(--muted); }
 
-    .dash-stat .stat-icon { background: #DCFCE7; }
     .dash-stat::after {
         content: "";
         position: absolute; left: 20px; right: 20px; bottom: 0;
         height: 3px; border-radius: 3px 3px 0 0;
+        background: #22C55E;
     }
-    .dash-stat::after { background: #22C55E; }
+
+    /* Kartu Survei SKM & IPK */
+    .survei-banner-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 18px;
+        margin-bottom: 22px;
+    }
+    .survei-card {
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-left: 6px solid #0F766E;
+        border-radius: 16px;
+        padding: 18px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    .survei-card.ipk-card { border-left-color: #2563EB; }
+    .survei-card small { font-size: 12px; font-weight: 700; color: #64748B; text-transform: uppercase; }
+    .survei-card .nilai-besar { font-size: 30px; font-weight: 800; color: #0F172A; margin: 4px 0; }
+    .survei-card .mutu-badge {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #CCFBF1;
+        color: #115E59;
+    }
 
     .stat-number.bump { animation: bump .5s ease; }
     @keyframes bump { 40% { transform: scale(1.12); color: var(--blue); } }
 
-    /* ===== Panel tabel ===== */
     .dash-panel {
         background: var(--card);
         border: 1px solid var(--line);
@@ -311,7 +392,6 @@ include 'includes/header.php';
     }
     .btn-all:hover { background: var(--navy); transform: translateX(2px); }
 
-    /* ===== Tabel ===== */
     .dash-scroll { overflow-x: auto; }
     .dash-table { width: 100%; border-collapse: collapse; min-width: 880px; }
     .dash-table thead th {
@@ -330,7 +410,6 @@ include 'includes/header.php';
         font-size: 13.5px;
         border-bottom: 1px solid #F1F5F9;
     }
-    .dash-table tbody tr { transition: background .15s ease; }
     .dash-table tbody tr:hover { background: #F7FEF9; }
     .dash-table tbody tr:last-child td { border-bottom: none; }
 
@@ -381,8 +460,6 @@ include 'includes/header.php';
     .dash-empty strong { color: var(--ink); font-size: 15px; }
     .dash-empty small { color: var(--muted); font-size: 13px; }
 
-    /* ===== Tablet & HP ===== */
-    /* Foto kecil di kolom Tamu sudah cukup di layar kecil, jadi kolom Foto disembunyikan */
     @media (max-width: 900px) {
         .dash-hero { padding: 22px; }
         .hero-right { align-items: flex-start; }
@@ -409,15 +486,11 @@ include 'includes/header.php';
         .hero-text h2 { font-size: 19px; }
         .stat-number { font-size: 28px; }
     }
-
-    @media (prefers-reduced-motion: reduce) {
-        .dash *, .dash *::before, .dash *::after { animation: none !important; transition: none !important; }
-    }
 </style>
 
 <div class="content-wrapper dash">
 
-    <!-- Selamat datang (tombol logout sudah ada di header/sidebar, tidak diulang di sini) -->
+    <!-- Selamat datang -->
     <section class="dash-hero">
         <div class="hero-left">
             <div class="hero-avatar"><?= e(mb_strtoupper(mb_substr($_SESSION['admin_username'], 0, 1, 'UTF-8'), 'UTF-8')); ?></div>
@@ -435,7 +508,18 @@ include 'includes/header.php';
         </div>
     </section>
 
-    <!-- Statistik -->
+<?php if ($is_superadmin): ?>
+    <form method="GET" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:12px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;">
+        <label for="filterWilker" style="font-size:13px;font-weight:700;">Wilayah Kerja</label>
+        <select id="filterWilker" name="wilker" style="padding:9px;border:1px solid #CBD5E1;border-radius:6px;max-width:100%;">
+            <option value="">Semua Wilayah Kerja</option>
+            <?php bkk_wilker_options($filter_wilker); ?>
+        </select>
+        <button type="submit" style="padding:9px 15px;background:#2563EB;color:white;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Terapkan</button>
+    </form>
+    <?php endif; ?>
+
+    <!-- Statistik Kunjungan -->
     <section class="dash-stats">
         <div class="dash-stat s-blue">
             <div class="stat-icon">📅</div>
@@ -471,6 +555,27 @@ include 'includes/header.php';
         </div>
     </section>
 
+    <!-- Ringkasan Nilai Survei Kepuasan Masyarakat & Persepsi Korupsi -->
+    <section class="survei-banner-grid">
+        <div class="survei-card">
+            <div>
+                <small>IKM Unit Pelayanan (<?= $wilker_label; ?>)</small>
+                <div class="nilai-besar"><?= $survei['ikm']; ?></div>
+                <span class="mutu-badge">Mutu: <?= $survei['mutu']; ?> · <?= $survei['responden']; ?> Responden</span>
+            </div>
+            <a href="kuesioner.php?wilker=<?= urlencode($filter_wilker); ?>" class="btn-all" style="background: #0F766E;">Detail IKM ➜</a>
+        </div>
+
+        <div class="survei-card ipk-card">
+            <div>
+                <small>Indeks Persepsi Anti Korupsi (Skala 100)</small>
+                <div class="nilai-besar"><?= $survei['ipk']; ?></div>
+                <span class="mutu-badge" style="background: #DBEAFE; color: #1E40AF;">Berdasarkan <?= $survei['responden']; ?> Responden Survei</span>
+            </div>
+            <a href="kuesioner.php?wilker=<?= urlencode($filter_wilker); ?>" class="btn-all" style="background: #2563EB;">Kelola Soal ➜</a>
+        </div>
+    </section>
+
     <!-- Kunjungan terbaru -->
     <section class="dash-panel">
         <div class="panel-head">
@@ -483,7 +588,7 @@ include 'includes/header.php';
                     <span class="live-dot"></span>
                     Langsung · <span id="lastUpdate"><?= date('H:i:s'); ?></span>
                 </span>
-                <a href="kunjungan.php" class="btn-all">Lihat Semua ➜</a>
+                <a href="kunjungan.php?wilker=<?= urlencode($filter_wilker); ?>" class="btn-all">Lihat Semua ➜</a>
             </div>
         </div>
 
@@ -517,13 +622,13 @@ include 'includes/header.php';
         if (el.textContent.trim() !== String(nilai)) {
             el.textContent = nilai;
             el.classList.remove('bump');
-            void el.offsetWidth; // restart animasi
+            void el.offsetWidth;
             el.classList.add('bump');
         }
     }
 
     function updateDashboard() {
-        fetch('index.php?ajax=stats', { cache: 'no-store' })
+        fetch('index.php?ajax=stats&wilker=' + encodeURIComponent(<?= json_encode($filter_wilker); ?>), { cache: 'no-store' })
         .then(function (response) { return response.json(); })
         .then(function (data) {
             if (!data || !data.success) return;

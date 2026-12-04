@@ -12,6 +12,11 @@ require_once '../config/database.php';
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
 $admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 $where_akses   = $is_superadmin ? "1=1" : "wilker = '$admin_wilker'";
+$filter_wilker = $is_superadmin ? bkk_wilker($_GET['wilker'] ?? '') : $_SESSION['admin_wilker'];
+if ($is_superadmin && $filter_wilker !== '') {
+    $where_akses = "wilker = '" . $conn->real_escape_string($filter_wilker) . "'";
+}
+
 
 // Logika Hapus Data (Super Admin = Truncate Semua | Admin Wilker = Delete Sesuai Wilker)
 if (isset($_POST['hapus_semua'])) {
@@ -44,13 +49,24 @@ $q_tabel = $conn->query("SELECT * FROM kunjungan WHERE $where_akses ORDER BY wak
         
         <button onclick="konfirmasiHapusSemua()" style="background: #EF4444; color: white; padding: 10px 18px; border-radius: 8px; border: none; font-size: 13.5px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 6px rgba(239, 68, 68, 0.2);">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-            <?= $is_superadmin ? 'Hapus Semua Data' : 'Hapus Data Wilker Saya'; ?>
+            <?= $is_superadmin ? 'Hapus Seluruh Data (Semua Wilker)' : 'Hapus Data Wilker Saya'; ?>
         </button>
     </div>
 
+<?php if ($is_superadmin): ?>
+    <form method="GET" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:12px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;">
+        <label for="filterWilker" style="font-size:13px;font-weight:700;">Wilayah Kerja</label>
+        <select id="filterWilker" name="wilker" style="padding:9px;border:1px solid #CBD5E1;border-radius:6px;max-width:100%;">
+            <option value="">Semua Wilayah Kerja</option>
+            <?php bkk_wilker_options($filter_wilker); ?>
+        </select>
+        <button type="submit" style="padding:9px 15px;background:#2563EB;color:white;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Terapkan</button>
+    </form>
+    <?php endif; ?>
+
     <div class="card-table">
         <div class="card-header">
-            <h3 style="color: #1E3A8A; font-size: 15px; text-transform: uppercase;">Riwayat Kunjungan <?= $is_superadmin ? '(Semua Wilker)' : "($admin_wilker)"; ?></h3>
+            <h3 style="color: #1E3A8A; font-size: 15px; text-transform: uppercase;">Riwayat Kunjungan <?= $filter_wilker === '' ? '(Semua Wilker)' : '(' . htmlspecialchars($filter_wilker) . ')'; ?></h3>
         </div>
         
         <div class="table-responsive">

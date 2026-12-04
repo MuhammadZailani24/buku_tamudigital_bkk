@@ -13,7 +13,7 @@ $admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 
 $filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
 $kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-$wilker_filter = $is_superadmin ? (isset($_GET['wilker_filter']) ? $conn->real_escape_string($_GET['wilker_filter']) : 'semua_wilker') : $admin_wilker;
+$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
 
 $where_clause = "1=1"; 
 $periode = "Semua Data";

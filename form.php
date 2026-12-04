@@ -1,23 +1,8 @@
-<!-- form.php -->
 <?php
-$wilker_raw = isset($_GET['wilker']) && !empty(trim($_GET['wilker'])) ? trim($_GET['wilker']) : 'BKK Induk Banjarmasin';
-$wilker = htmlspecialchars($wilker_raw, ENT_QUOTES, 'UTF-8');
-
-// Pemetaan foto background sesuai nama file di folder assets/images/
-$map_bg = [
-    'BKK Induk Banjarmasin'  => 'assets/images/kantor_induk.webp',
-    'Bandara Syamsudin Noor' => 'assets/images/kantor_bandara.webp',
-    'Kintap'                 => 'assets/images/kantor_kintap.webp',
-    'Sungai Puting'          => 'assets/images/kantor_sungaiputing.webp',
-    'Satui'                  => 'assets/images/kantor_satui.webp',
-    'Kotabaru'               => 'assets/images/kantor_kotabaru.webp',
-    'Batulicin'              => 'assets/images/kantor_batulicin.webp',
-];
-
-$bg_image = isset($map_bg[$wilker_raw]) ? $map_bg[$wilker_raw] : 'assets/images/bg_luar.webp';
-if (!file_exists($bg_image)) {
-    $bg_image = 'assets/images/bg_luar.webp';
-}
+require_once __DIR__ . "/config/wilker.php";
+$wilker_raw = bkk_wilker($_GET["wilker"] ?? "");
+$wilker = htmlspecialchars($wilker_raw ?: "Pilih wilayah kerja", ENT_QUOTES, "UTF-8");
+$bg_image = bkk_background($wilker_raw);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -39,19 +24,26 @@ if (!file_exists($bg_image)) {
                 <img src="assets/images/logo_bkk.webp" alt="Logo Kantor" style="width: 38px; height: 38px; object-fit: contain;">
                 <div>
                     <h2 style="margin: 0;">BUKU TAMU DIGITAL</h2>
-                    <span style="font-size: 12px; color: #64748B; font-weight: bold;"><?= $wilker; ?></span>
+                    <span id="wilkerAktif" aria-live="polite" style="font-size: 12px; color: #64748B; font-weight: bold;"><?= $wilker; ?></span>
                 </div>
             </div>
-            <a href="welcome.php?wilker=<?= urlencode($wilker_raw); ?>" class="btn-back" style="text-decoration: none;">← Batal</a>
+            <a href="index.php" class="btn-back" style="text-decoration: none;">← Batal</a>
         </div>
 
         <form action="proses_simpan.php" method="POST" id="formKunjungan">
-            <!-- INPUT TERSEMBUNYI UNTUK WILKER -->
-            <input type="hidden" name="wilker" value="<?= $wilker; ?>">
+
             
             <div class="form-grid">
                 <div class="left-col">
                     <h3 class="section-title">DATA KUNJUNGAN</h3>
+                    <div class="input-group wilker-field">
+                        <label for="pilihWilker">Wilayah Kerja / Lokasi Kunjungan *</label>
+                        <select id="pilihWilker" name="wilker" required>
+                            <option value="" <?= $wilker_raw === '' ? 'selected' : ''; ?> disabled>-- Pilih Wilayah Kerja --</option>
+                            <?php bkk_wilker_options($wilker_raw); ?>
+                        </select>
+                        <small>Pilih lokasi kantor yang Anda kunjungi.</small>
+                    </div>
 
                     <div class="input-group">
                         <label>No. Telepon / WhatsApp (Aktif) *</label>
@@ -123,6 +115,7 @@ if (!file_exists($bg_image)) {
         </form>
     </div>
 
+    <script src="assets/js/wilker.js?v=2.1"></script>
     <script src="assets/js/camera.js?v=<?= time(); ?>"></script>
     <script>
         function aturKategori() {

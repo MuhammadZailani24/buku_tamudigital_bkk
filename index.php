@@ -3,338 +3,165 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pilih Wilayah Kerja - BKK Banjarmasin</title>
+    <title>Layanan Digital - BKK Kelas I Banjarmasin</title>
     <link rel="stylesheet" href="assets/css/style-tamu.css">
     <style>
-        :root {
-            --navy: #1E3A8A;
-            --navy-deep: #172554;
-            --blue: #2563EB;
-            --blue-soft: #DBEAFE;
-            --sky: #0EA5E9;
-            --ink: #0F172A;
-            --muted: #64748B;
-            --line: #E2E8F0;
-            --card: #FFFFFF;
+        body {
+            background-image: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)), url('assets/images/bg_luar.webp');
         }
-
-        /* ===== Header ===== */
-        .welcome-container .icon-wrapper {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 6px;
+        .welcome-container.dual-mode {
+            max-width: 720px;
+            padding: 42px 36px;
         }
-        .welcome-container .icon-wrapper img {
-            filter: drop-shadow(0 6px 10px rgba(30, 58, 138, 0.18));
-        }
-        .welcome-container h1 {
-            color: var(--navy);
-            letter-spacing: 0.5px;
-            margin-bottom: 6px;
-        }
-        .welcome-container .subtitle {
-            color: var(--muted);
-            line-height: 1.5;
-            max-width: 460px;
-            margin-left: auto;
-            margin-right: auto;
-        }
-
-        .section-label {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin: 28px 0 14px;
-            color: var(--muted);
-            font-size: 13px;
-            font-weight: 600;
-        }
-        .section-label::before,
-        .section-label::after {
-            content: "";
-            flex: 1;
-            height: 1px;
-            background: var(--line);
-        }
-
-        /* ===== Grid ===== */
-        .wilker-grid {
+        .action-cards-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 16px;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
             width: 100%;
-            margin-top: 0;
+            margin: 10px 0 24px;
         }
-
-        /* ===== Card ===== */
-        .btn-wilker {
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 16px 18px;
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            color: var(--ink);
-            text-decoration: none;
-            text-align: left;
-            overflow: hidden;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.04);
-            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-        }
-        /* garis aksen di sisi kiri */
-        .btn-wilker::before {
-            content: "";
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 4px;
-            background: linear-gradient(180deg, var(--sky), var(--blue));
-            opacity: 0.35;
-            transition: opacity 0.25s ease, width 0.25s ease;
-        }
-
-        .btn-wilker .wk-icon {
-            flex: 0 0 auto;
-            width: 46px;
-            height: 46px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            background: linear-gradient(135deg, #EFF6FF, var(--blue-soft));
-            border: 1px solid #BFDBFE;
-            transition: transform 0.25s ease, background 0.25s ease;
-        }
-
-        .btn-wilker .wk-text {
+        .service-card {
             display: flex;
             flex-direction: column;
-            gap: 2px;
-            min-width: 0;
-            flex: 1;
+            align-items: center;
+            text-align: center;
+            padding: 26px 20px;
+            border-radius: 18px;
+            text-decoration: none;
+            transition: all 0.25s ease;
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
         }
-        .btn-wilker .wk-name {
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--navy);
-            line-height: 1.25;
+        .service-card.card-tamu {
+            background: linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 100%);
+            border-color: #93C5FD;
+            color: #1E3A8A;
         }
-        .btn-wilker .wk-type {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--muted);
+        .service-card.card-tamu:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 28px rgba(37, 99, 235, 0.22);
+            border-color: #2563EB;
         }
-
-        .btn-wilker .wk-arrow {
-            flex: 0 0 auto;
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
+        .service-card.card-survei {
+            background: linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%);
+            border-color: #6EE7B7;
+            color: #065F46;
+        }
+        .service-card.card-survei:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 28px rgba(16, 185, 129, 0.22);
+            border-color: #059669;
+        }
+        .service-card .card-badge-icon {
+            width: 58px;
+            height: 58px;
+            border-radius: 16px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 14px;
-            color: var(--blue);
-            background: #F1F5F9;
-            transition: transform 0.25s ease, background 0.25s ease, color 0.25s ease;
-        }
-
-        .btn-wilker:hover,
-        .btn-wilker:focus-visible {
-            transform: translateY(-4px);
-            border-color: #93C5FD;
-            box-shadow: 0 14px 28px rgba(37, 99, 235, 0.16);
-            outline: none;
-        }
-        .btn-wilker:hover::before,
-        .btn-wilker:focus-visible::before {
-            opacity: 1;
-            width: 6px;
-        }
-        .btn-wilker:hover .wk-icon,
-        .btn-wilker:focus-visible .wk-icon {
-            transform: scale(1.08) rotate(-4deg);
-            background: linear-gradient(135deg, var(--blue-soft), #BAE6FD);
-        }
-        .btn-wilker:hover .wk-arrow,
-        .btn-wilker:focus-visible .wk-arrow {
-            background: var(--blue);
-            color: #fff;
-            transform: translateX(3px);
-        }
-        .btn-wilker:active {
-            transform: translateY(-1px);
-        }
-
-        /* ===== Card induk (utama) ===== */
-        .btn-wilker.induk {
-            grid-column: 1 / -1;
-            padding: 22px 24px;
-            gap: 18px;
-            border: none;
-            background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 55%, var(--blue) 100%);
-            box-shadow: 0 10px 24px rgba(30, 58, 138, 0.3);
-        }
-        .btn-wilker.induk::before {
-            display: none;
-        }
-        /* lingkaran dekoratif */
-        .btn-wilker.induk::after {
-            content: "";
-            position: absolute;
-            right: -40px;
-            top: -50px;
-            width: 160px;
-            height: 160px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.08);
-            pointer-events: none;
-        }
-        .btn-wilker.induk .wk-icon {
-            width: 58px;
-            height: 58px;
             font-size: 28px;
-            background: rgba(255, 255, 255, 0.16);
-            border: 1px solid rgba(255, 255, 255, 0.28);
+            margin-bottom: 14px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.08);
         }
-        .btn-wilker.induk .wk-name {
-            color: #fff;
-            font-size: 18px;
+        .card-tamu .card-badge-icon {
+            background: #2563EB;
+            color: #FFFFFF;
         }
-        .btn-wilker.induk .wk-type {
-            color: #BFDBFE;
-            font-size: 13px;
+        .card-survei .card-badge-icon {
+            background: #059669;
+            color: #FFFFFF;
         }
-        .btn-wilker.induk .wk-arrow {
-            width: 34px;
-            height: 34px;
-            background: rgba(255, 255, 255, 0.18);
-            color: #fff;
-            position: relative;
-            z-index: 1;
+        .service-card h3 {
+            font-size: 16px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            letter-spacing: -0.2px;
         }
-        .btn-wilker.induk:hover,
-        .btn-wilker.induk:focus-visible {
-            border: none;
-            box-shadow: 0 16px 32px rgba(30, 58, 138, 0.38);
+        .service-card p {
+            font-size: 12.5px;
+            line-height: 1.45;
+            opacity: 0.85;
+            margin-bottom: 16px;
         }
-        .btn-wilker.induk:hover .wk-icon,
-        .btn-wilker.induk:focus-visible .wk-icon {
-            background: rgba(255, 255, 255, 0.26);
+        .service-card .card-cta {
+            margin-top: auto;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 8px 16px;
+            border-radius: 999px;
+            color: #FFFFFF;
         }
-        .btn-wilker.induk:hover .wk-arrow,
-        .btn-wilker.induk:focus-visible .wk-arrow {
-            background: #fff;
-            color: var(--navy);
-        }
+        .card-tamu .card-cta { background: #1D4ED8; }
+        .card-survei .card-cta { background: #047857; }
 
-        /* ===== Card bandara (aksen biru langit) ===== */
-        .btn-wilker.bandara::before {
-            background: linear-gradient(180deg, #38BDF8, #0284C7);
-        }
-
-        /* ===== Footer ===== */
-        .wilker-footer {
-            margin-top: 26px;
-            text-align: center;
-            font-size: 12px;
-            color: var(--muted);
-        }
-
-        /* ===== Responsif ===== */
-        @media (max-width: 520px) {
-            .wilker-grid {
+        @media (max-width: 640px) {
+            .action-cards-grid {
                 grid-template-columns: 1fr;
-                gap: 12px;
-            }
-            .btn-wilker {
-                padding: 14px 16px;
-            }
-            .btn-wilker.induk {
-                padding: 18px;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .btn-wilker,
-            .btn-wilker *,
-            .btn-wilker::before {
-                transition: none !important;
+                gap: 14px;
             }
         }
     </style>
 </head>
 <body>
-    <div class="welcome-container" style="max-width: 720px; padding: 40px 35px;">
+    <a href="admin/login.php" class="btn-admin-login">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+        Login Admin
+    </a>
+
+    <div class="welcome-container dual-mode">
         <div class="icon-wrapper">
-            <img src="assets/images/logo_bkk.webp" alt="Logo Kantor" style="width: 100px; height: auto; object-fit: contain; margin-bottom: 5px;">
+            <img src="assets/images/logo_bkk.webp" alt="Logo Kantor" style="width: 110px; height: auto; object-fit: contain; margin-bottom: 5px;">
         </div>
-        <h1>PILIH WILAYAH KERJA</h1>
-        <p class="subtitle" style="margin-bottom: 10px;">Buku Tamu Digital Balai Kekarantinaan Kesehatan Kelas I Banjarmasin</p>
 
-        <div class="wilker-grid">
-            <a href="welcome.php?wilker=BKK Induk Banjarmasin" class="btn-wilker induk">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">BKK Induk Banjarmasin</span>
-                </span>
-                <span class="wk-arrow">➜</span>
+        <h1>LAYANAN TAMU & SURVEI</h1>
+        <p class="subtitle" style="color: #2563EB; font-weight: bold; font-size: 17px; margin-bottom: 4px;">BKK Kelas I Banjarmasin</p>
+        <p class="subtitle" style="margin-bottom: 20px;">Pilih layanan, lalu tentukan wilayah kerja di dalam formulir.</p>
+
+        <!-- 2 CARD PILIHAN UTAMA -->
+        <div class="action-cards-grid">
+            <!-- CARD 1: BUKU TAMU -->
+            <a href="form.php" class="service-card card-tamu">
+                <div class="card-badge-icon">📋</div>
+                <h3>ISI BUKU TAMU</h3>
+                <p>Catat data kehadiran dan keperluan kunjungan Anda di wilayah kerja yang Anda pilih.</p>
+                <span class="card-cta">Mulai Isi Buku Tamu ➜</span>
             </a>
 
-            <a href="welcome.php?wilker=Bandara Syamsudin Noor" class="btn-wilker bandara">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Bandara Syamsudin Noor</span>
-                </span>
-                <span class="wk-arrow">➜</span>
-            </a>
-
-            <a href="welcome.php?wilker=Kintap" class="btn-wilker">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Kintap</span>
-                </span>
-                <span class="wk-arrow">➜</span>
-            </a>
-
-            <a href="welcome.php?wilker=Sungai Puting" class="btn-wilker">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Sungai Puting</span>
-                </span>
-                <span class="wk-arrow">➜</span>
-            </a>
-
-            <a href="welcome.php?wilker=Satui" class="btn-wilker">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Satui</span>
-                </span>
-                <span class="wk-arrow">➜</span>
-            </a>
-
-            <a href="welcome.php?wilker=Kotabaru" class="btn-wilker">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Kotabaru</span>
-                </span>
-                <span class="wk-arrow">➜</span>
-            </a>
-
-            <a href="welcome.php?wilker=Batulicin" class="btn-wilker">
-                <span class="wk-icon">🏢</span>
-                <span class="wk-text">
-                    <span class="wk-name">Batulicin</span>
-                </span>
-                <span class="wk-arrow">➜</span>
+            <!-- CARD 2: KUESIONER SKM -->
+            <a href="kuesioner.php" class="service-card card-survei">
+                <div class="card-badge-icon">⭐</div>
+                <h3>ISI KUESIONER (SKM)</h3>
+                <p>Survei Kepuasan Masyarakat & Persepsi Anti Korupsi terhadap layanan kami.</p>
+                <span class="card-cta">Mulai Isi Kuesioner ➜</span>
             </a>
         </div>
 
-        <p class="wilker-footer">Balai Kekarantinaan Kesehatan Kelas I Banjarmasin<br>Code By : Muhammad Zailani</p>
+        <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px 20px; width: 100%; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #1E293B; font-size: 14.5px; font-weight: 600;">
+            <span>🕒</span> <span id="liveClockText">Memuat waktu...</span>
+        </div>
+
+
     </div>
+
+    <div class="system-info-card">
+        <div class="system-text">
+            <strong>BKK Kelas I Banjarmasin</strong>
+            <p>Buku Tamu & Survei Digital v2.1.0 &copy; 2026</p>
+        </div>
+        <div class="system-developer">
+            Code by <span>Muhammad Zailani</span>
+        </div>
+    </div>
+
+    <script>
+        function updateRealTimeClock() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+            document.getElementById('liveClockText').innerText = now.toLocaleDateString('id-ID', options).replace(' pukul', ' -');
+        }
+        updateRealTimeClock();
+        setInterval(updateRealTimeClock, 1000);
+    </script>
 </body>
 </html>

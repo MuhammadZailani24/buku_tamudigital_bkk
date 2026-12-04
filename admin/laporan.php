@@ -25,7 +25,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] == 'check_new') {
     $kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
     
     // Jika Super Admin, baca filter dropdown. Jika bukan, paksa ke Wilker miliknya.
-    $wilker_filter = $is_superadmin ? (isset($_GET['wilker_filter']) ? $conn->real_escape_string($_GET['wilker_filter']) : 'semua_wilker') : $admin_wilker;
+    $wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
     
     $where_clause = "1=1"; 
 
@@ -86,7 +86,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] == 'check_new') {
 // ==========================================================
 $filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
 $kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-$wilker_filter = $is_superadmin ? (isset($_GET['wilker_filter']) ? $conn->real_escape_string($_GET['wilker_filter']) : 'semua_wilker') : $admin_wilker;
+$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
 
 $where_clause = "1=1"; 
 $keterangan = "Semua Waktu";
@@ -154,14 +154,7 @@ include 'includes/header.php';
                 <select name="wilker_filter" class="filter-input" style="min-width: 140px;">
                     <option value="semua_wilker" <?= $wilker_filter == 'semua_wilker' ? 'selected' : ''; ?>>Semua Wilker</option>
                     <?php
-                    $q_wilker = $conn->query("SELECT DISTINCT wilker FROM kunjungan WHERE wilker IS NOT NULL AND wilker != '' ORDER BY wilker ASC");
-                    if($q_wilker && $q_wilker->num_rows > 0) {
-                        while($r_wilker = $q_wilker->fetch_assoc()) {
-                            $wil_val = htmlspecialchars($r_wilker['wilker']);
-                            $sel_wil = ($wilker_filter == $r_wilker['wilker']) ? 'selected' : '';
-                            echo "<option value=\"$wil_val\" $sel_wil>$wil_val</option>";
-                        }
-                    }
+                    bkk_wilker_options($wilker_filter);
                     ?>
                 </select>
             </div>
