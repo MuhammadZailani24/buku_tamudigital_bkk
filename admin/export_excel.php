@@ -5,6 +5,7 @@ if (!isset($_SESSION['admin_username'])) { header("Location: login.php"); exit; 
 
 date_default_timezone_set('Asia/Makassar');
 require_once '../config/database.php';
+require_once '../config/periode_laporan.php';
 require_once '../vendor/autoload.php';
 
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -15,39 +16,15 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
-$admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 
-$filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
-$kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
-
-$where_clause = "1=1"; 
-$periode = "Semua Data";
-$nama_hari_indo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-$hari_ini = $nama_hari_indo[date('w')];
-$timestamp_custom = $hari_ini . '_' . date('d-m-Y_H-i-s');
-
-switch ($filter) {
-    case 'harian':
-        $tgl = isset($_GET['tgl_harian']) ? $conn->real_escape_string($_GET['tgl_harian']) : date('Y-m-d');
-        $where_clause = "DATE(waktu_masuk) = '$tgl'"; $periode = date('d F Y', strtotime($tgl)); $nama_file = "Rekap_Tamu_Harian_" . $timestamp_custom . ".xlsx"; break;
-    case 'bulanan':
-        $bln = isset($_GET['bln_bulanan']) ? $conn->real_escape_string($_GET['bln_bulanan']) : date('Y-m');
-        $where_clause = "DATE_FORMAT(waktu_masuk, '%Y-%m') = '$bln'"; $periode = date('F Y', strtotime($bln . "-01")); $nama_file = "Rekap_Tamu_Bulanan_" . $timestamp_custom . ".xlsx"; break;
-    case 'tahunan':
-        $thn = isset($_GET['thn_tahunan']) ? $conn->real_escape_string($_GET['thn_tahunan']) : date('Y');
-        $where_clause = "YEAR(waktu_masuk) = '$thn'"; $periode = "Tahun " . $thn; $nama_file = "Rekap_Tamu_Tahunan_" . $timestamp_custom . ".xlsx"; break;
-    case 'custom':
-        $tgl_mulai = isset($_GET['tgl_mulai']) ? $conn->real_escape_string($_GET['tgl_mulai']) : date('Y-m-01');
-        $tgl_selesai = isset($_GET['tgl_selesai']) ? $conn->real_escape_string($_GET['tgl_selesai']) : date('Y-m-d');
-        $where_clause = "DATE(waktu_masuk) BETWEEN '$tgl_mulai 00:00:00' AND '$tgl_selesai 23:59:59'";
-        $periode = date('d/m/Y', strtotime($tgl_mulai)) . " s.d " . date('d/m/Y', strtotime($tgl_selesai)); $nama_file = "Rekap_Tamu_Kustom_" . $timestamp_custom . ".xlsx"; break;
-    case 'semua':
-        $where_clause = "1=1"; $periode = "Semua Data Kunjungan"; $nama_file = "Rekap_Tamu_Semua_" . $timestamp_custom . ".xlsx"; break;
-}
-
-if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '$kat_filter'"; $periode .= " | Kategori: " . htmlspecialchars($kat_filter); }
-if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '$wilker_filter'"; $periode .= " | Wilker: " . htmlspecialchars($wilker_filter); }
+$period = bkk_period_request($_GET);
+$kat_filter = isset($_GET['kategori_filter']) && is_string($_GET['kategori_filter']) ? $_GET['kategori_filter'] : 'semua_kategori';
+$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $_SESSION['admin_wilker'];
+$where_clause = bkk_period_where($period, 'waktu_masuk');
+$periode = $period['label'];
+if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '" . $conn->real_escape_string($kat_filter) . "'"; $periode .= " | Kategori: " . $kat_filter; }
+if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '" . $conn->real_escape_string($wilker_filter) . "'"; $periode .= " | Wilker: " . $wilker_filter; }
+$nama_file = "Rekap_Tamu_" . $period['mode'] . "_" . date('d-m-Y_H-i-s') . ".xlsx";
 
 $query = "SELECT * FROM kunjungan WHERE $where_clause ORDER BY waktu_masuk DESC";
 $result = $conn->query($query);

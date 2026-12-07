@@ -7,48 +7,26 @@ error_reporting(0);
 @ini_set('display_errors', 0);
 date_default_timezone_set('Asia/Makassar');
 require_once '../config/database.php';
+require_once '../config/periode_laporan.php';
 
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
 $admin_wilker  = $_SESSION['admin_wilker'];
 
 $filter_wilker = $is_superadmin ? bkk_wilker($_GET['wilker'] ?? '') : $admin_wilker;
-$filter_bulan  = isset($_GET['bulan']) ? trim($_GET['bulan']) : '';
-$filter_tahun  = isset($_GET['tahun']) ? trim($_GET['tahun']) : '';
-
-$kondisi_resp = ["1=1"];
-$kondisi_join = ["1=1"];
+$period = bkk_period_request($_GET, 'semua', true);
+$kondisi_resp = [bkk_period_where($period, 'waktu_isi')];
+$kondisi_join = [bkk_period_where($period, 'r.waktu_isi')];
 
 if ($filter_wilker !== '') {
     $w_esc = $conn->real_escape_string($filter_wilker);
     $kondisi_resp[] = "wilker = '$w_esc'";
     $kondisi_join[] = "r.wilker = '$w_esc'";
 }
-if ($filter_bulan !== '') {
-    $b_int = (int)$filter_bulan;
-    $kondisi_resp[] = "MONTH(waktu_isi) = $b_int";
-    $kondisi_join[] = "MONTH(r.waktu_isi) = $b_int";
-}
-if ($filter_tahun !== '') {
-    $t_int = (int)$filter_tahun;
-    $kondisi_resp[] = "YEAR(waktu_isi) = $t_int";
-    $kondisi_join[] = "YEAR(r.waktu_isi) = $t_int";
-}
-
 $where_resp = implode(" AND ", $kondisi_resp);
 $where_join = implode(" AND ", $kondisi_join);
-
-// Label Periode & Wilker
-$bln_nama = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
-$label_wilker  = ($filter_wilker !== '') ? $filter_wilker : 'Semua Wilayah Kerja';
-$label_periode = 'Semua Data Survei';
-if ($filter_bulan !== '' && $filter_tahun !== '') {
-    $label_periode = 'Bulan ' . $bln_nama[(int)$filter_bulan] . ' ' . $filter_tahun;
-} elseif ($filter_bulan !== '') {
-    $label_periode = 'Bulan ' . $bln_nama[(int)$filter_bulan];
-} elseif ($filter_tahun !== '') {
-    $label_periode = 'Tahun ' . $filter_tahun;
-}
-$periode_lengkap = $label_periode . ' | Wilker: ' . htmlspecialchars($label_wilker);
+$label_wilker = $filter_wilker !== '' ? $filter_wilker : 'Semua Wilayah Kerja';
+$label_periode = $period['label'];
+$periode_lengkap = $label_periode . ' | Wilker: ' . $label_wilker;
 
 // Total Responden
 $q_total_resp = $conn->query("SELECT COUNT(*) AS total FROM kuesioner_responden WHERE $where_resp");
@@ -315,7 +293,7 @@ $nama_file_pdf = "Laporan_IKM_IPK_Responden_" . $hari_ini . "_" . date('d-m-Y_H-
 
     <div class="judul-laporan">
         <h2>LAPORAN HASIL SURVEI KEPUASAN MASYARAKAT (IKM) &amp; PERSEPSI ANTI KORUPSI (IPK)</h2>
-        <p>Periode: <?= $periode_lengkap; ?> | Jumlah Responden: <strong><?= $total_responden; ?> Orang</strong></p>
+        <p>Periode: <?= htmlspecialchars($periode_lengkap, ENT_QUOTES, 'UTF-8'); ?> | Jumlah Responden: <strong><?= $total_responden; ?> Orang</strong></p>
     </div>
 
     <!-- ========================================================== -->

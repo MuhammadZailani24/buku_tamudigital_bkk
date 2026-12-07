@@ -8,9 +8,9 @@ error_reporting(0);
 date_default_timezone_set('Asia/Makassar');
 
 require_once '../config/database.php';
+require_once '../config/periode_laporan.php';
 
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
-$admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 
 // ==========================================================
 // 1. ENDPOINT AJAX: CEK DATA TERBARU
@@ -21,34 +21,12 @@ if (isset($_GET['ajax']) && $_GET['ajax'] == 'check_new') {
 
     $last_id = isset($_GET['last_id']) ? intval($_GET['last_id']) : 0;
     
-    $filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
-    $kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-    
-    // Jika Super Admin, baca filter dropdown. Jika bukan, paksa ke Wilker miliknya.
-    $wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
-    
-    $where_clause = "1=1"; 
-
-    switch ($filter) {
-        case 'harian':
-            $tgl = isset($_GET['tgl_harian']) && !empty($_GET['tgl_harian']) ? $conn->real_escape_string($_GET['tgl_harian']) : date('Y-m-d');
-            $where_clause = "waktu_masuk LIKE '$tgl%'"; break;
-        case 'bulanan':
-            $bln = isset($_GET['bln_bulanan']) && !empty($_GET['bln_bulanan']) ? $conn->real_escape_string($_GET['bln_bulanan']) : date('Y-m');
-            $where_clause = "waktu_masuk LIKE '$bln%'"; break;
-        case 'tahunan':
-            $thn = isset($_GET['thn_tahunan']) && !empty($_GET['thn_tahunan']) ? $conn->real_escape_string($_GET['thn_tahunan']) : date('Y');
-            $where_clause = "waktu_masuk LIKE '$thn%'"; break;
-        case 'custom':
-            $tgl_mulai = isset($_GET['tgl_mulai']) ? $conn->real_escape_string($_GET['tgl_mulai']) : date('Y-m-01');
-            $tgl_selesai = isset($_GET['tgl_selesai']) ? $conn->real_escape_string($_GET['tgl_selesai']) : date('Y-m-d');
-            $where_clause = "waktu_masuk >= '$tgl_mulai 00:00:00' AND waktu_masuk <= '$tgl_selesai 23:59:59'"; break;
-        case 'semua': 
-            $where_clause = "1=1"; break;
-    }
-
-    if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '$kat_filter'"; }
-    if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '$wilker_filter'"; }
+    $period = bkk_period_request($_GET, 'harian', false, true);
+    $kat_filter = isset($_GET['kategori_filter']) && is_string($_GET['kategori_filter']) ? $_GET['kategori_filter'] : 'semua_kategori';
+    $wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $_SESSION['admin_wilker'];
+    $where_clause = bkk_period_where($period, 'waktu_masuk');
+    if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '" . $conn->real_escape_string($kat_filter) . "'"; }
+    if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '" . $conn->real_escape_string($wilker_filter) . "'"; }
 
     $query = "SELECT * FROM kunjungan WHERE id_kunjungan > $last_id AND ($where_clause) ORDER BY id_kunjungan ASC";
     $result = $conn->query($query);
@@ -84,34 +62,13 @@ if (isset($_GET['ajax']) && $_GET['ajax'] == 'check_new') {
 // ==========================================================
 // 2. RENDER HALAMAN UTAMA LAPORAN
 // ==========================================================
-$filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
-$kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
-
-$where_clause = "1=1"; 
-$keterangan = "Semua Waktu";
-
-switch ($filter) {
-    case 'harian':
-        $tgl = isset($_GET['tgl_harian']) && !empty($_GET['tgl_harian']) ? $conn->real_escape_string($_GET['tgl_harian']) : date('Y-m-d');
-        $where_clause = "waktu_masuk LIKE '$tgl%'"; $keterangan = "Tanggal: " . date('d F Y', strtotime($tgl)); break;
-    case 'bulanan':
-        $bln = isset($_GET['bln_bulanan']) && !empty($_GET['bln_bulanan']) ? $conn->real_escape_string($_GET['bln_bulanan']) : date('Y-m');
-        $where_clause = "waktu_masuk LIKE '$bln%'"; $keterangan = "Bulan: " . date('F Y', strtotime($bln . "-01")); break;
-    case 'tahunan':
-        $thn = isset($_GET['thn_tahunan']) && !empty($_GET['thn_tahunan']) ? $conn->real_escape_string($_GET['thn_tahunan']) : date('Y');
-        $where_clause = "waktu_masuk LIKE '$thn%'"; $keterangan = "Tahun: " . $thn; break;
-    case 'custom':
-        $tgl_mulai = isset($_GET['tgl_mulai']) ? $conn->real_escape_string($_GET['tgl_mulai']) : date('Y-m-01');
-        $tgl_selesai = isset($_GET['tgl_selesai']) ? $conn->real_escape_string($_GET['tgl_selesai']) : date('Y-m-d');
-        $where_clause = "waktu_masuk >= '$tgl_mulai 00:00:00' AND waktu_masuk <= '$tgl_selesai 23:59:59'";
-        $keterangan = date('d/m/Y', strtotime($tgl_mulai)) . " s/d " . date('d/m/Y', strtotime($tgl_selesai)); break;
-    case 'semua': 
-        $where_clause = "1=1"; $keterangan = "Seluruh Waktu"; break;
-}
-
-if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '$kat_filter'"; $keterangan .= " | Kategori: " . htmlspecialchars($kat_filter); }
-if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '$wilker_filter'"; $keterangan .= " | Wilker: " . htmlspecialchars($wilker_filter); }
+$period = bkk_period_request($_GET);
+$kat_filter = isset($_GET['kategori_filter']) && is_string($_GET['kategori_filter']) ? $_GET['kategori_filter'] : 'semua_kategori';
+$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $_SESSION['admin_wilker'];
+$where_clause = bkk_period_where($period, 'waktu_masuk');
+$keterangan = $period['label'];
+if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '" . $conn->real_escape_string($kat_filter) . "'"; $keterangan .= " | Kategori: " . $kat_filter; }
+if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '" . $conn->real_escape_string($wilker_filter) . "'"; $keterangan .= " | Wilker: " . $wilker_filter; }
 
 $result = $conn->query("SELECT * FROM kunjungan WHERE $where_clause ORDER BY waktu_masuk DESC");
 $total_data = ($result) ? $result->num_rows : 0;
@@ -119,12 +76,12 @@ $highest_id = 0; $all_rows_data = [];
 
 if ($result && $result->num_rows > 0) {
     while ($row = $result->fetch_assoc()) {
-        if ($highest_id == 0) $highest_id = intval($row['id_kunjungan']); 
+        $highest_id = max($highest_id, (int)$row['id_kunjungan']); 
         $all_rows_data[] = $row;
     }
 }
 
-$export_params = http_build_query($_GET); 
+$applied_params = http_build_query(array_merge($period['params'], ['wilker_filter'=>$wilker_filter,'kategori_filter'=>$kat_filter])); 
 include 'includes/header.php';
 ?>
 
@@ -146,7 +103,7 @@ include 'includes/header.php';
     </div>
 
     <div class="unified-filter-bar">
-        <form action="" method="GET" class="filter-form-group">
+        <form action="laporan.php" method="GET" id="reportFilter" class="filter-form-group">
             
             <?php if($is_superadmin): ?>
             <div>
@@ -160,46 +117,15 @@ include 'includes/header.php';
             </div>
             <?php endif; ?>
 
-            <div>
-                <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Pilih Waktu:</label>
-                <select name="filter" id="filterType" class="filter-input" onchange="toggleFilterInputs()" style="min-width: 130px;">
-                    <option value="harian" <?= $filter == 'harian' ? 'selected' : ''; ?>>Harian</option>
-                    <option value="bulanan" <?= $filter == 'bulanan' ? 'selected' : ''; ?>>Bulanan</option>
-                    <option value="tahunan" <?= $filter == 'tahunan' ? 'selected' : ''; ?>>Tahunan</option>
-                    <option value="custom" <?= $filter == 'custom' ? 'selected' : ''; ?>>Kustom Rentang</option>
-                    <option value="semua" <?= $filter == 'semua' ? 'selected' : ''; ?>>Semua Waktu</option>
-                </select>
-            </div>
-
-            <div id="input_harian" class="filter-group" style="display: none;">
-                <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Tanggal:</label>
-                <input type="date" name="tgl_harian" class="filter-input" value="<?= isset($_GET['tgl_harian']) ? $_GET['tgl_harian'] : date('Y-m-d'); ?>">
-            </div>
-            <div id="input_bulanan" class="filter-group" style="display: none;">
-                <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Bulan:</label>
-                <input type="month" name="bln_bulanan" class="filter-input" value="<?= isset($_GET['bln_bulanan']) ? $_GET['bln_bulanan'] : date('Y-m'); ?>">
-            </div>
-            <div id="input_tahunan" class="filter-group" style="display: none;">
-                <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Tahun:</label>
-                <input type="number" name="thn_tahunan" class="filter-input" placeholder="2026" value="<?= isset($_GET['thn_tahunan']) ? $_GET['thn_tahunan'] : date('Y'); ?>" style="max-width:90px;">
-            </div>
-            <div id="input_custom" class="filter-group" style="display: none; gap:10px;">
-                <div>
-                    <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Mulai:</label>
-                    <input type="date" name="tgl_mulai" class="filter-input" value="<?= isset($_GET['tgl_mulai']) ? $_GET['tgl_mulai'] : date('Y-m-01'); ?>">
-                </div>
-                <div>
-                    <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Selesai:</label>
-                    <input type="date" name="tgl_selesai" class="filter-input" value="<?= isset($_GET['tgl_selesai']) ? $_GET['tgl_selesai'] : date('Y-m-d'); ?>">
-                </div>
-            </div>
+            <?php $allowLegacy = false; include 'includes/filter_periode.php'; ?>
 
             <div>
                 <label style="display:block; font-size: 13px; color: #475569; margin-bottom:5px; font-weight:600;">Kategori:</label>
                 <select name="kategori_filter" class="filter-input" style="min-width: 150px;">
                     <option value="semua_kategori" <?= $kat_filter == 'semua_kategori' ? 'selected' : ''; ?>>Semua Kategori</option>
                     <?php
-                    $q_kat = $conn->query("SELECT DISTINCT kategori FROM kunjungan WHERE kategori IS NOT NULL AND kategori != '' ORDER BY kategori ASC");
+                    $kat_scope = $is_superadmin ? '1=1' : "wilker = '" . $conn->real_escape_string($_SESSION['admin_wilker']) . "'";
+                    $q_kat = $conn->query("SELECT DISTINCT kategori FROM kunjungan WHERE ($kat_scope) AND kategori IS NOT NULL AND kategori != '' ORDER BY kategori ASC");
                     if($q_kat && $q_kat->num_rows > 0) {
                         while($r_kat = $q_kat->fetch_assoc()) {
                             $kategori_val = htmlspecialchars($r_kat['kategori']);
@@ -218,14 +144,15 @@ include 'includes/header.php';
         </form>
 
         <div class="action-buttons-group">
-            <a href="export_excel.php?<?= $export_params; ?>" class="btn-export-excel" target="_blank" style="padding: 10px 15px; margin: 0;">📗 Export Excel</a>
-            <a href="export_pdf.php?<?= $export_params; ?>" class="btn-export-pdf" target="_blank" style="padding: 10px 15px; margin: 0;">📕 Export PDF</a>
+            <button type="submit" form="reportFilter" formaction="export_excel.php" formtarget="_blank" class="btn-export-excel" style="padding:10px 15px;margin:0;">📗 Export Excel</button>
+            <button type="submit" form="reportFilter" formaction="export_pdf.php" formtarget="_blank" class="btn-export-pdf" style="padding:10px 15px;margin:0;">📕 Export PDF</button>
         </div>
     </div>
 
+    <p style="font-size:12px;color:#64748B;margin:10px 0;">Pilih periode dan klik Cari Data untuk memperbarui tabel, atau langsung Export Excel / PDF untuk mencetak pilihan saat ini.</p>
     <div class="card-table" style="margin-top: 20px;">
         <div class="card-header">
-            <h3 style="color: #3B82F6; font-size: 14px; text-transform: uppercase;">HASIL REKAP (<?= $keterangan; ?>)</h3>
+            <h3 style="color: #3B82F6; font-size: 14px; text-transform: uppercase;">HASIL REKAP (<?= htmlspecialchars($keterangan, ENT_QUOTES, 'UTF-8'); ?>)</h3>
             <span id="labelTotalTamu" style="font-size: 13px; color: #64748B; font-weight: 600; background: #F1F5F9; padding: 6px 12px; border-radius: 20px;">Total: <?= $total_data; ?> Tamu</span>
         </div>
         
@@ -280,21 +207,12 @@ include 'includes/header.php';
     </div>
 </div>
 
+<script src="../assets/js/filter-periode.js?v=2.1.2"></script>
 <script>
     let lastId = <?= $highest_id; ?>;
-    function toggleFilterInputs() {
-        const filterType = document.getElementById('filterType').value;
-        const groups = ['input_harian', 'input_bulanan', 'input_tahunan', 'input_custom'];
-        groups.forEach(id => { document.getElementById(id).style.display = 'none'; });
-        if (filterType === 'custom') { document.getElementById('input_custom').style.display = 'flex'; } 
-        else if (filterType !== 'semua') { document.getElementById('input_' + filterType).style.display = 'block'; }
-    }
-    toggleFilterInputs();
-
     setInterval(function() {
-        const currentParams = window.location.search;
-        const separator = currentParams ? '&' : '?';
-        const ajaxUrl = 'laporan.php' + currentParams + separator + 'ajax=check_new&last_id=' + lastId;
+        const appliedParams = <?= json_encode($applied_params, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        const ajaxUrl = 'laporan.php?' + appliedParams + '&ajax=check_new&last_id=' + lastId;
 
         fetch(ajaxUrl).then(response => response.json()).then(data => {
             if (data.success && data.new_rows && data.new_rows.length > 0) {

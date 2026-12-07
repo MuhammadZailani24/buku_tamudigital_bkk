@@ -5,6 +5,7 @@ if (!isset($_SESSION['admin_username'])) { header("Location: login.php"); exit; 
 
 date_default_timezone_set('Asia/Makassar');
 require_once '../config/database.php';
+require_once '../config/periode_laporan.php';
 
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
 $admin_wilker  = $_SESSION['admin_wilker'];
@@ -42,37 +43,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_soal'])) {
 // FILTER WILAYAH KERJA (RBAC) & PERIODE
 // ==========================================================
 $filter_wilker = $is_superadmin ? bkk_wilker($_GET['wilker'] ?? '') : $admin_wilker;
-$filter_bulan  = isset($_GET['bulan']) ? trim($_GET['bulan']) : '';
-$filter_tahun  = isset($_GET['tahun']) ? trim($_GET['tahun']) : '';
-
-$kondisi_resp = ["1=1"];
-$kondisi_join = ["1=1"];
+$period = bkk_period_request($_GET, 'semua', true);
+$kondisi_resp = [bkk_period_where($period, 'waktu_isi')];
+$kondisi_join = [bkk_period_where($period, 'r.waktu_isi')];
 
 if ($filter_wilker !== '') {
     $w_esc = $conn->real_escape_string($filter_wilker);
     $kondisi_resp[] = "wilker = '$w_esc'";
     $kondisi_join[] = "r.wilker = '$w_esc'";
 }
-if ($filter_bulan !== '') {
-    $b_int = (int)$filter_bulan;
-    $kondisi_resp[] = "MONTH(waktu_isi) = $b_int";
-    $kondisi_join[] = "MONTH(r.waktu_isi) = $b_int";
-}
-if ($filter_tahun !== '') {
-    $t_int = (int)$filter_tahun;
-    $kondisi_resp[] = "YEAR(waktu_isi) = $t_int";
-    $kondisi_join[] = "YEAR(r.waktu_isi) = $t_int";
-}
-
 $where_resp = implode(" AND ", $kondisi_resp);
 $where_join = implode(" AND ", $kondisi_join);
-
-// Parameter URL untuk tombol Cetak PDF & Export Excel
-$export_query = http_build_query([
-    'wilker' => $filter_wilker,
-    'bulan'  => $filter_bulan,
-    'tahun'  => $filter_tahun
-]);
+$label_wilker = $filter_wilker !== '' ? $filter_wilker : 'Semua Wilayah Kerja';
+$label_periode = $period['label'];
+$periode_lengkap = $label_periode . ' | Wilker: ' . $label_wilker;
 
 // Jumlah Responden Terfilter
 $q_total_resp = $conn->query("SELECT COUNT(*) AS total FROM kuesioner_responden WHERE $where_resp");
@@ -367,23 +351,16 @@ include 'includes/header.php';
             <button type="button" class="skm-tab-btn" onclick="bukaTab('tab-soal', this)">⚙️ Kelola Pertanyaan</button>
         </div>
 
-        <div class="export-group" id="globalExportGroup">
-            <a href="cetak_kuesioner.php?<?= $export_query; ?>" target="_blank" class="btn-export-pdf">
-                🖨️ Cetak / Simpan PDF
-            </a>
-            <a href="export_excel_kuesioner.php?<?= $export_query; ?>" class="btn-export-excel">
-                📥 Export Excel (.xlsx)
-            </a>
-        </div>
+
     </div>
 
     <!-- ========================================================== -->
     <!-- TAB 1: HASIL PENILAIAN IKM & PERSEPSI KORUPSI              -->
     <!-- ========================================================== -->
-    <div id="tab-hasil" class="tab-pane active">
-        <div class="skm-card">
+    <div id="surveyFilterCard" class="skm-card">
             <h3 style="margin-bottom: 14px; color: #166534;">Filter Hasil Penilaian Survei</h3>
-            <form method="GET" class="filter-bar">
+            <p style="font-size:13px;color:#475569;margin:0 0 15px;">Periode hasil: <strong><?= htmlspecialchars($periode_lengkap, ENT_QUOTES, 'UTF-8'); ?></strong></p>
+            <form method="GET" action="kuesioner.php" id="surveyFilter" class="filter-bar">
                 <?php if ($is_superadmin): ?>
                     <div>
                         <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Wilayah Kerja</label>
@@ -403,32 +380,23 @@ include 'includes/header.php';
                     </div>
                 <?php endif; ?>
 
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Bulan</label>
-                    <select name="bulan">
-                        <option value="">Semua Bulan</option>
-                        <?php 
-                        $bln_nama = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
-                        foreach ($bln_nama as $num => $nm): ?>
-                            <option value="<?= $num; ?>" <?= ($filter_bulan == $num) ? 'selected' : ''; ?>><?= $nm; ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div>
-                    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Tahun</label>
-                    <select name="tahun">
-                        <option value="">Semua Tahun</option>
-                        <?php for ($th = 2025; $th <= 2028; $th++): ?>
-                            <option value="<?= $th; ?>" <?= ($filter_tahun == $th) ? 'selected' : ''; ?>><?= $th; ?></option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
+                <?php $allowLegacy = true; include 'includes/filter_periode.php'; ?>
 
                 <button type="submit" class="btn-green">Terapkan Filter</button>
                 <a href="kuesioner.php" style="padding: 10px 14px; font-size:13px; color:#64748B; text-decoration:none; font-weight:600;">Reset</a>
             </form>
-
+        <div class="export-group" id="globalExportGroup">
+            <button type="submit" form="surveyFilter" formaction="cetak_kuesioner.php" formtarget="_blank" class="btn-export-pdf" style="border:0;cursor:pointer;">
+                🖨️ Cetak / Simpan PDF
+            </button>
+            <button type="submit" form="surveyFilter" formaction="export_excel_kuesioner.php" formtarget="_blank" class="btn-export-excel" style="border:0;cursor:pointer;">
+                📥 Export Excel (.xlsx)
+            </button>
+        </div>
+            <p style="font-size:12px;color:#64748B;margin:12px 0 0;">Klik Terapkan Filter untuk memperbarui hasil, atau langsung cetak PDF / Excel menggunakan periode yang dipilih.</p>
+    </div>
+    <div id="tab-hasil" class="tab-pane active">
+        <div class="skm-card">
             <!-- Ringkasan Angka Utama -->
             <div class="score-grid">
                 <div class="score-box" style="border-left: 5px solid #16A34A;">
@@ -718,6 +686,7 @@ include 'includes/header.php';
     </div>
 </div>
 
+<script src="../assets/js/filter-periode.js?v=2.1.2"></script>
 <script>
 function bukaTab(idTab, btn) {
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
@@ -725,6 +694,8 @@ function bukaTab(idTab, btn) {
     document.getElementById(idTab).classList.add('active');
     btn.classList.add('active');
 
+    const filterCard = document.getElementById('surveyFilterCard');
+    if (filterCard) filterCard.style.display = idTab === 'tab-soal' ? 'none' : 'block';
     const exportGroup = document.getElementById('globalExportGroup');
     if (exportGroup) {
         exportGroup.style.display = (idTab === 'tab-soal') ? 'none' : 'flex';

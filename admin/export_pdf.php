@@ -7,38 +7,17 @@ error_reporting(0);
 @ini_set('display_errors', 0);
 date_default_timezone_set('Asia/Makassar');
 require_once '../config/database.php';
+require_once '../config/periode_laporan.php';
 
 $is_superadmin = ($_SESSION['admin_role'] === 'super_admin');
-$admin_wilker  = $conn->real_escape_string($_SESSION['admin_wilker']);
 
-$filter = isset($_GET['filter']) ? $_GET['filter'] : 'harian';
-$kat_filter = isset($_GET['kategori_filter']) ? $conn->real_escape_string($_GET['kategori_filter']) : 'semua_kategori';
-$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $admin_wilker;
-
-$where_clause = "1=1"; 
-$periode = "Semua Data";
-
-switch ($filter) {
-    case 'harian':
-        $tgl = isset($_GET['tgl_harian']) ? $conn->real_escape_string($_GET['tgl_harian']) : date('Y-m-d');
-        $where_clause = "DATE(waktu_masuk) = '$tgl'"; $periode = date('d F Y', strtotime($tgl)); break;
-    case 'bulanan':
-        $bln = isset($_GET['bln_bulanan']) ? $conn->real_escape_string($_GET['bln_bulanan']) : date('Y-m');
-        $where_clause = "DATE_FORMAT(waktu_masuk, '%Y-%m') = '$bln'"; $periode = date('F Y', strtotime($bln . "-01")); break;
-    case 'tahunan':
-        $thn = isset($_GET['thn_tahunan']) ? $conn->real_escape_string($_GET['thn_tahunan']) : date('Y');
-        $where_clause = "YEAR(waktu_masuk) = '$thn'"; $periode = "Tahun " . $thn; break;
-    case 'custom':
-        $tgl_mulai = isset($_GET['tgl_mulai']) ? $conn->real_escape_string($_GET['tgl_mulai']) : date('Y-m-01');
-        $tgl_selesai = isset($_GET['tgl_selesai']) ? $conn->real_escape_string($_GET['tgl_selesai']) : date('Y-m-d');
-        $where_clause = "DATE(waktu_masuk) BETWEEN '$tgl_mulai 00:00:00' AND '$tgl_selesai 23:59:59'";
-        $periode = date('d/m/Y', strtotime($tgl_mulai)) . " s.d " . date('d/m/Y', strtotime($tgl_selesai)); break;
-    case 'semua':
-        $where_clause = "1=1"; $periode = "Semua Data Kunjungan"; break;
-}
-
-if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '$kat_filter'"; $periode .= " | Kategori: " . htmlspecialchars($kat_filter); }
-if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '$wilker_filter'"; $periode .= " | Wilker: " . htmlspecialchars($wilker_filter); }
+$period = bkk_period_request($_GET);
+$kat_filter = isset($_GET['kategori_filter']) && is_string($_GET['kategori_filter']) ? $_GET['kategori_filter'] : 'semua_kategori';
+$wilker_filter = $is_superadmin ? (bkk_wilker($_GET['wilker_filter'] ?? '') ?: 'semua_wilker') : $_SESSION['admin_wilker'];
+$where_clause = bkk_period_where($period, 'waktu_masuk');
+$periode = $period['label'];
+if ($kat_filter !== 'semua_kategori') { $where_clause .= " AND kategori = '" . $conn->real_escape_string($kat_filter) . "'"; $periode .= " | Kategori: " . $kat_filter; }
+if ($wilker_filter !== 'semua_wilker') { $where_clause .= " AND wilker = '" . $conn->real_escape_string($wilker_filter) . "'"; $periode .= " | Wilker: " . $wilker_filter; }
 
 $query = "SELECT * FROM kunjungan WHERE $where_clause ORDER BY waktu_masuk DESC";
 $result = $conn->query($query);
@@ -98,7 +77,7 @@ $nama_file_pdf = "Laporan_Buku_Tamu_" . $hari_ini . "_" . date('d-m-Y_H-i-s');
     <div class="garis-ganda"></div>
     <div class="judul-laporan">
         <h2>LAPORAN REKAPITULASI DATA KUNJUNGAN BUKU TAMU</h2>
-        <p>Periode: <?= $periode; ?></p>
+        <p>Periode: <?= htmlspecialchars($periode, ENT_QUOTES, 'UTF-8'); ?></p>
     </div>
 
     <table class="data-tabel">

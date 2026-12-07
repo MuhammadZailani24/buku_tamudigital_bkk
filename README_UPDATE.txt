@@ -68,3 +68,29 @@ PENGUJIAN
 - PHP lint: find . -name '*.php' -not -path './vendor/*' -exec php -l {} \;
 - Uji integrasi PHP/MySQL/kamera belum dilakukan karena runtime PHP dan MySQL
   tidak tersedia di lingkungan pengerjaan. Jalankan checklist sebelum produksi.
+
+UPDATE v2.1.1 — Tampilan Login Admin
+- Redesain login admin responsif, tema hijau-teal, foto kantor, ikon input,
+  dan tombol tampil/sembunyikan password. Tidak ada perubahan database/login.
+- Jika sudah menggunakan v2.1.0, cukup salin admin/login.php versi terbaru.
+
+UPDATE v2.1.2 — Rentang Waktu PDF & Excel (7 Desember 2026)
+- Rekap Buku Tamu dan Kuesioner/SKM: pilih Harian, Satu Bulan, Tahunan,
+  Rentang Tanggal, Rentang Bulan, atau Semua Waktu.
+- Rentang Bulan mencakup seluruh bulan awal dan bulan akhir, termasuk lintas
+  tahun. Contoh November 2026 s.d. Februari 2027 = 1 November hingga
+  28 Februari (inklusif).
+- Rentang Tanggal mencakup seluruh tanggal akhir; rentang satu hari juga bisa.
+- Klik Cari Data/Terapkan Filter untuk memperbarui tabel. Tombol PDF/Excel
+  langsung memakai pilihan saat ini, walaupun belum klik Cari Data.
+- Periode dicantumkan pada dokumen. Filter wilker/kategori dan peran admin
+  tetap berlaku; hasil IKM/IPK dan daftar responden memakai periode yang sama.
+  Tabel responden di layar tetap dibatasi 100 entri; export semua entri terfilter.
+- Tidak ada perubahan database. Untuk v2.1.1, ekstrak patch v2.1.2 dan
+  salin/merge folder admin, assets dan config ke folder aplikasi.
+- Jika rentang terbalik/kosong/tidak valid, permintaan ditolak.
+- Uji JavaScript dan pemeriksaan statis endpoint lulus.
+- Uji PHP tersedia: php tests/test_periode_laporan.php.
+  Jalankan uji tersebut serta coba export PDF/Excel pada server karena PHP/MySQL
+  tidak tersedia di lingkungan pengerjaan. Untuk PDF, pilih Simpan sebagai PDF
+  dari dialog cetak browser seperti sebelumnya.

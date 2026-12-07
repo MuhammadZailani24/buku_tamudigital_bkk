@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+function input(value){return {value,disabled:false,required:false,error:'',setCustomValidity(msg){this.error=msg;}}}
+const nodes={tgl_mulai:input('2026-02-01'),tgl_selesai:input('2026-03-31'),bln_mulai:input('2026-12'),bln_selesai:input('2027-01'),tgl_harian:input('2026-12-07')};
+const sets={custom:['tgl_mulai','tgl_selesai'],rentang_bulan:['bln_mulai','bln_selesai'],harian:['tgl_harian']};
+const groups=Object.entries(sets).map(([mode,ids])=>({dataset:{periodMode:mode},style:{},querySelectorAll:()=>ids.map(id=>nodes[id])}));
+const listeners={};
+const form={querySelectorAll:()=>groups,addEventListener:(event,fn)=>listeners['form:'+event]=fn};
+nodes.filterType={value:'harian',form,addEventListener:(event,fn)=>listeners['mode:'+event]=fn};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/js/filter-periode.js'),'utf8'),{document:{getElementById:id=>nodes[id]},window:{addEventListener(){}}});
+assert.equal(nodes.tgl_harian.required,true);
+assert.equal(nodes.tgl_mulai.disabled,true);
+nodes.filterType.value='custom';listeners['mode:change']();
+assert.equal(nodes.tgl_mulai.required,true);assert.equal(nodes.tgl_harian.disabled,true);
+nodes.tgl_selesai.value='2026-01-31';listeners['form:input']();assert.ok(nodes.tgl_selesai.error);
+nodes.tgl_selesai.value='2026-02-01';listeners['form:input']();assert.equal(nodes.tgl_selesai.error,'');
+nodes.filterType.value='rentang_bulan';listeners['mode:change']();assert.equal(nodes.bln_mulai.required,true);
+nodes.bln_selesai.value='2026-11';listeners['form:input']();assert.ok(nodes.bln_selesai.error);
+nodes.bln_selesai.value='2027-01';listeners['form:input']();assert.equal(nodes.bln_selesai.error,'');
+nodes.filterType.value='semua';listeners['mode:change']();assert.equal(nodes.bln_selesai.disabled,true);
+console.log('PASS: mode filter, required/disabled, validasi rentang tanggal dan bulan.');
